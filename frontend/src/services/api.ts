@@ -2195,3 +2195,27 @@ export async function recordQuestionAttempt(
   );
   return data;
 }
+
+// ── Goal-driven plan preview and commitment (issue #6) ───────
+import type {
+  JourneyCreateRequestBody,
+  PlanPreviewRequestBody,
+  PlanPreviewResponseBody,
+} from "@/types";
+
+export async function previewJourneyPlan(
+  body: PlanPreviewRequestBody,
+  signal?: AbortSignal,
+): Promise<PlanPreviewResponseBody> {
+  const { data } = await api.post<PlanPreviewResponseBody>("/journeys/plan-preview", body, {
+    signal,
+  });
+  return data;
+}
+
+export async function createJourney(
+  body: JourneyCreateRequestBody,
+): Promise<{ journey: JourneyDetail }> {
+  const { data } = await api.post<{ journey: JourneyDetail }>("/journeys", body);
+  return data;
+}

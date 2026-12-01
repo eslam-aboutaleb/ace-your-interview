@@ -28,6 +28,7 @@ import ExamPage from "@/pages/ExamPage";
 import { fetchTopicMastery, fetchUserSettings, updateUserPreferences } from "@/services/api";
 import { isStudyReaderEnabled } from "@/features/study-reader/flag";
 import StudyReaderPage from "@/features/study-reader/pages/StudyReaderPage";
+import JourneyPlanPage from "@/features/journey-plan/JourneyPlanPage";
 import { useAuthStore } from "@/store/authStore";
 import { useProgressStore } from "@/store/progressStore";
 import { useSettingsStore } from "@/store/settingsStore";
@@ -375,6 +376,14 @@ export default function App() {
             />
             {isStudyReaderEnabled() && (
               <>
+                <Route
+                  path="journeys/new"
+                  element={
+                    <ErrorBoundary>
+                      <JourneyPlanPage />
+                    </ErrorBoundary>
+                  }
+                />
                 <Route
                   path="journeys/:journeyId"
                   element={

@@ -2245,3 +2245,73 @@ export interface AttemptCreateRequestBody {
   response_time_ms?: number;
   mutation_id: string;
 }
+
+// ---------------------------------------------------------------------------
+// GOAL-DRIVEN PLAN PREVIEW TYPES (issue #6, mirrors backend
+// app/schemas/journeys.py PlanPreview*)
+// ---------------------------------------------------------------------------
+
+export type PlanDepth = "survey" | "standard" | "deep";
+
+export interface PlanPreviewRequestBody {
+  goal: string;
+  source_type: "static_topic" | string;
+  source_topic_id: string;
+  target_level?: string;
+  available_hours_per_week?: number;
+  depth?: PlanDepth;
+}
+
+export interface EditablePlanObjective {
+  title: string;
+  kind?: string;
+  source_section?: string;
+  coverage?: string;
+  [key: string]: unknown;
+}
+
+export interface EditablePlanModule {
+  title: string;
+  description?: string;
+  objectives: EditablePlanObjective[];
+  [key: string]: unknown;
+}
+
+export interface EditablePlanPhase {
+  title: string;
+  description?: string;
+  modules: EditablePlanModule[];
+  [key: string]: unknown;
+}
+
+export interface EditablePlan {
+  phases: EditablePlanPhase[];
+  [key: string]: unknown;
+}
+
+export interface PlanPreviewStats {
+  module_count: number;
+  objective_count: number;
+  review_objective_count: number;
+  estimated_weeks: number;
+}
+
+export interface PlanPreviewResponseBody {
+  api_version: string;
+  title: string;
+  track: string;
+  level: string;
+  plan: EditablePlan;
+  provenance: Record<string, unknown>;
+  stats: PlanPreviewStats;
+}
+
+export interface JourneyCreateRequestBody {
+  title: string;
+  goal: string;
+  source_type: string;
+  source_topic_id: string;
+  level?: string;
+  plan?: EditablePlan;
+  plan_provenance?: Record<string, unknown>;
+}
