@@ -25,7 +25,11 @@ export interface ReaderData {
 const READER_CACHE_TTL_MS = 30_000;
 
 const cache = new Map<string, ReaderData>();
-const inflight = new Map<string, Promise<ReaderData>>();
+interface InflightEntry {
+  promise: Promise<ReaderData>;
+  signal?: AbortSignal;
+}
+const inflight = new Map<string, InflightEntry>();
 let cacheOwner: string | null = null;
 
 export async function getReaderData(
@@ -42,8 +46,12 @@ export async function getReaderData(
   if (hit && Date.now() - hit.fetchedAt < READER_CACHE_TTL_MS) {
     return hit;
   }
+  // An aborted caller poisons its shared request: axios rejects it with
+  // "canceled", and until the finally block runs the inflight map would
+  // hand that doomed promise to the very next caller (React StrictMode's
+  // remount hits exactly this window). Start a fresh request instead.
   const pending = inflight.get(journeyId);
-  if (pending) return pending;
+  if (pending && !pending.signal?.aborted) return pending.promise;
   const request = Promise.all([
     fetchJourney(journeyId, signal),
     fetchReaderState(journeyId, signal),
@@ -54,9 +62,11 @@ export async function getReaderData(
       return data;
     })
     .finally(() => {
-      inflight.delete(journeyId);
+      if (inflight.get(journeyId)?.promise === request) {
+        inflight.delete(journeyId);
+      }
     });
-  inflight.set(journeyId, request);
+  inflight.set(journeyId, { promise: request, signal });
   return request;
 }
 

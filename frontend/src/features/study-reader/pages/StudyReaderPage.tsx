@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import {
   fetchJourneyProgress,
+  fetchJourneyQuestion,
   patchJourneyCheckpoint,
   recordQuestionAttempt,
   setQuestionCompletion,
@@ -43,6 +44,7 @@ import AttemptPanel from "../components/AttemptPanel";
 import { MODE_POLICIES, parseReaderMode, READER_MODES } from "../questionModes";
 import { nextFontScale, useReaderUiStore } from "../store/readerUiStore";
 import CurriculumRail from "../components/CurriculumRail";
+import QuestionContent from "../components/QuestionContent";
 import ReaderBreadcrumbs from "../components/ReaderBreadcrumbs";
 import ReaderErrorState from "../components/ReaderErrorState";
 import ReaderShell from "../components/ReaderShell";
@@ -164,6 +166,28 @@ export default function StudyReaderPage() {
     () => slots.find((slot) => slot.id === questionId) ?? null,
     [slots, questionId],
   );
+
+  // Question content is fetched lazily for the active slot only (issue
+  // #15): reader-state stays small, and nothing question-shaped enters a
+  // global store. Mode reveal policy still gates the answer below.
+  const activeSlotId = activeSlot?.id ?? null;
+  const questionFetcher = useCallback(
+    (signal: AbortSignal) => {
+      if (!journeyId || !activeSlotId) return Promise.resolve(null);
+      return fetchJourneyQuestion(journeyId, activeSlotId, signal);
+    },
+    [journeyId, activeSlotId],
+  );
+  const {
+    data: questionData,
+    error: questionError,
+    loading: questionLoading,
+    retry: retryQuestion,
+  } = useApi(questionFetcher, {
+    deps: [journeyId, activeSlotId],
+    immediate: Boolean(journeyId && activeSlotId),
+    errorMessage: "The question could not be loaded.",
+  });
 
   // Track the server revision for optimistic concurrency.
   useEffect(() => {
@@ -542,6 +566,13 @@ export default function StudyReaderPage() {
               </dd>
             </div>
           </dl>
+          <QuestionContent
+            question={questionData?.question ?? null}
+            contentVisible={contentVisible}
+            loading={questionLoading}
+            error={questionError}
+            onRetry={() => void retryQuestion()}
+          />
           <AttemptPanel
             key={`${mode}:${activeSlot.id}`}
             policy={policy}

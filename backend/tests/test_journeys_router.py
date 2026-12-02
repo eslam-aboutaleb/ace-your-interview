@@ -434,5 +434,101 @@ class RefreshEndpointTests(JourneysRouterTestBase):
         self.assertEqual(payload["journey"]["plan_version"], 1)
 
 
+
+class QuestionContentEndpointTests(JourneysRouterTestBase):
+    """GET /api/journeys/{id}/questions/{slot_id} (issue #15 reader content)."""
+
+    SAMPLE_QUESTION = {
+        "question": "Explain how a database index speeds up reads.",
+        "answer": "An index keeps a sorted structure...\n\n```sql\nCREATE INDEX idx ON t(c);\n```",
+        "difficulty": "medium",
+        "learning_objective": "Explain index structures",
+        "source_section": "Storage and indexing",
+        "source_quote": "Indexes trade write cost for read speed.",
+        "reasoning_summary": "Core storage concept",
+    }
+
+    def _journey_with_batch(self):
+        journey = self._create_journey()
+        response = self.client.post(
+            f"/api/journeys/{journey['id']}/batches",
+            json={"idempotency_key": "batch-1", "slot_count": 2},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        state = self.client.get(f"/api/journeys/{journey['id']}/reader-state")
+        self.assertEqual(state.status_code, 200, state.text)
+        slots = state.json()["questions"]
+        self.assertEqual(len(slots), 2)
+        return journey, slots
+
+    def _accept(self, journey_id, slot, question_text):
+        import json
+
+        self.store.accept_slot(
+            user_id="learner",
+            journey_id=journey_id,
+            slot_id=slot["id"],
+            question_ref="ref-" + slot["id"][:8],
+            question_json=json.dumps({**self.SAMPLE_QUESTION, "question": question_text}),
+            question_text=question_text,
+            fingerprint="fp-" + slot["id"],
+            signature=["index", "read"],
+            embedding=None,
+        )
+
+    def test_accepted_slot_returns_stored_question_payload(self):
+        journey, slots = self._journey_with_batch()
+        self._accept(journey["id"], slots[0], "Explain how a database index speeds up reads.")
+        response = self.client.get(
+            f"/api/journeys/{journey['id']}/questions/{slots[0]['id']}"
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["slot"]["id"], slots[0]["id"])
+        self.assertEqual(payload["slot"]["status"], "accepted")
+        question = payload["question"]
+        self.assertIsNotNone(question)
+        self.assertEqual(
+            question["question"], "Explain how a database index speeds up reads."
+        )
+        self.assertIn("sorted structure", question["answer"])
+        self.assertEqual(question["source_section"], "Storage and indexing")
+
+    def test_reserved_slot_returns_null_question(self):
+        journey, slots = self._journey_with_batch()
+        response = self.client.get(
+            f"/api/journeys/{journey['id']}/questions/{slots[1]['id']}"
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["slot"]["status"], "reserved")
+        self.assertIsNone(payload["question"])
+
+    def test_unknown_slot_returns_404(self):
+        journey, _ = self._journey_with_batch()
+        response = self.client.get(
+            f"/api/journeys/{journey['id']}/questions/qs_missing"
+        )
+        self.assertEqual(response.status_code, 404, response.text)
+
+    def test_other_users_journey_returns_404(self):
+        journey, slots = self._journey_with_batch()
+        self._accept(journey["id"], slots[0], "Explain how a database index speeds up reads.")
+        self.current_user = {"user": "someone-else", "provider": "google"}
+        response = self.client.get(
+            f"/api/journeys/{journey['id']}/questions/{slots[0]['id']}"
+        )
+        self.assertEqual(response.status_code, 404, response.text)
+
+    def test_feature_flag_off_hides_endpoint(self):
+        journey, slots = self._journey_with_batch()
+        os.environ[JOURNEYS_ENV] = "false"
+        get_settings.cache_clear()
+        response = self.client.get(
+            f"/api/journeys/{journey['id']}/questions/{slots[0]['id']}"
+        )
+        self.assertEqual(response.status_code, 404, response.text)
+
+
 if __name__ == "__main__":
     unittest.main()

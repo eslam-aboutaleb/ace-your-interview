@@ -26,7 +26,7 @@ describe("ReaderShell", () => {
   it("renders rail, reader and toolbar regions", () => {
     render(<Harness />);
     expect(screen.getByRole("complementary", { name: "Curriculum" })).toBeInTheDocument();
-    expect(screen.getByRole("main", { name: "Reader" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Reader" })).toBeInTheDocument();
     expect(screen.getByText("rail content")).toBeInTheDocument();
     expect(screen.getByText("reader content")).toBeInTheDocument();
     expect(screen.getByText("toolbar")).toBeInTheDocument();
