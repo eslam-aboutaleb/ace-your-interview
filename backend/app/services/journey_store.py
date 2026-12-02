@@ -978,6 +978,36 @@ class JourneyStore:
         ).fetchall()
         return [self._slot_row_to_dict(row) for row in rows]
 
+    def get_slot_question(
+        self, *, user_id: str, journey_id: str, slot_id: str
+    ) -> dict[str, Any]:
+        """Return one slot with its persisted question payload.
+
+        The reader fetches question content lazily per slot instead of
+        embedding every payload in the reader-state response. ``question``
+        is ``None`` until the slot is accepted (generation may still be
+        pending or the slot may have stayed reserved), so callers can
+        render a pending state instead of an error.
+        """
+        import json
+
+        self._require_journey_row(user_id=user_id, journey_id=journey_id)
+        row = self._conn.execute(
+            """
+            SELECT q.*, o.title AS objective_title FROM journey_questions q
+            LEFT JOIN journey_objectives o ON o.id = q.objective_id
+            WHERE q.journey_id = ? AND q.id = ?
+            """,
+            (journey_id, slot_id),
+        ).fetchone()
+        if row is None:
+            raise JourneyNotFoundError(f"question slot {slot_id!r} not found")
+        payload: dict[str, Any] | None = None
+        raw = row["question_json"] if "question_json" in row.keys() else ""
+        if row["status"] == "accepted" and raw:
+            payload = json.loads(raw)
+        return {"slot": self._slot_row_to_dict(row), "question": payload}
+
     # ------------------------------------------------------------------
     # reader state and checkpoints
     # ------------------------------------------------------------------

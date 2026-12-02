@@ -44,9 +44,13 @@ class BatchStatusEnum(str, Enum):
 
 
 class QuestionSlotStatusEnum(str, Enum):
+    # Store vocabulary (journey_questions.status); the frontend reader
+    # filters on "accepted". Previously declared generated/failed, which
+    # never matched stored rows and made reader-state 500 once a slot was
+    # accepted.
     RESERVED = "reserved"
-    GENERATED = "generated"
-    FAILED = "failed"
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
 
 
 class JourneyCreateRequest(BaseModel):
@@ -222,6 +226,19 @@ class ReaderStateResponse(BaseModel):
     checkpoint: CheckpointState
     latest_batch: JourneyBatch | None = None
     questions: list[JourneyQuestionSlot] = Field(default_factory=list)
+
+
+class JourneyQuestionContentResponse(BaseModel):
+    """One reader slot plus its stored question payload (issue #15).
+
+    ``question`` carries the persisted generator payload (question text,
+    answer, difficulty, learning_objective, source_section and related
+    fields); it is ``None`` while the slot is not yet accepted.
+    """
+
+    api_version: str = JOURNEY_API_VERSION
+    slot: JourneyQuestionSlot
+    question: dict | None = None
 
 
 class CheckpointUpdateRequest(BaseModel):
