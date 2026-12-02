@@ -119,7 +119,11 @@ export default function ReaderShell({
             {rail}
           </aside>
         )}
-        <main
+        {/* The app Layout already supplies the page's single <main>;
+            nesting a second one fails landmark uniqueness (axe
+            landmark-no-duplicate-main), so the reader is a labelled
+            region instead. */}
+        <section
           id="study-reader-main"
           tabIndex={-1}
           aria-label="Reader"
@@ -129,7 +133,7 @@ export default function ReaderShell({
           <div className="min-h-0 flex-1 overflow-y-auto" onScroll={onScroll}>
             {children}
           </div>
-        </main>
+        </section>
         {toc && (
           <aside
             aria-label="Table of contents"
