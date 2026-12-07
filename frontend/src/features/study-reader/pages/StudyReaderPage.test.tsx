@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fetchJourney,
   fetchJourneyProgress,
+  fetchJourneyQuestion,
   fetchReaderState,
   patchJourneyCheckpoint,
   recordQuestionAttempt,
@@ -30,6 +31,7 @@ import { useReaderUiStore } from "../store/readerUiStore";
 vi.mock("@/services/api", () => ({
   fetchJourney: vi.fn(),
   fetchReaderState: vi.fn(),
+  fetchJourneyQuestion: vi.fn(),
   patchJourneyCheckpoint: vi.fn(),
   fetchJourneyProgress: vi.fn(),
   setQuestionCompletion: vi.fn(),
@@ -188,6 +190,17 @@ describe("StudyReaderPage", () => {
     vi.mocked(fetchJourney).mockResolvedValue(journeyDetail());
     vi.mocked(fetchReaderState).mockResolvedValue(readerState());
     vi.mocked(fetchJourneyProgress).mockResolvedValue(emptySummary);
+    vi.mocked(fetchJourneyQuestion).mockResolvedValue({
+      api_version: "v1",
+      slot: { id: "q1" } as never,
+      question: {
+        question: "Explain how a database index speeds up reads.",
+        answer: "An index keeps a **sorted structure** for fast lookups.",
+        difficulty: "medium",
+        source_quote: "Indexes trade write cost for read speed.",
+        reasoning_summary: "Core storage concept",
+      },
+    });
     vi.mocked(setQuestionCompletion).mockResolvedValue({
       api_version: "v1",
       state: { ...emptySummary, slot_id: "q1", completed: true } as never,
@@ -559,4 +572,53 @@ describe("StudyReaderPage", () => {
       );
     });
   });
+  it("renders the question prompt and answer content in study mode", async () => {
+    renderPage("/journeys/j1/batches/b1/questions/q1");
+    expect(
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "Explain how a database index speeds up reads.",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/sorted structure/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Indexes trade write cost for read speed."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Core storage concept")).toBeInTheDocument();
+  });
+
+  it("hides the answer in practice mode until reveal", async () => {
+    renderPage("/journeys/j1/batches/b1/questions/q1?mode=practice");
+    expect(
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "Explain how a database index speeds up reads.",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/sorted structure/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Answer hidden until you reveal it."),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/your attempt/i), {
+      target: { value: "It avoids full table scans." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Reveal answer" }));
+    expect(await screen.findByText(/sorted structure/)).toBeInTheDocument();
+  });
+
+  it("shows a retryable error when the question fails to load", async () => {
+    vi.mocked(fetchJourneyQuestion).mockRejectedValueOnce(new Error("boom"));
+    renderPage("/journeys/j1/batches/b1/questions/q1");
+    // useApi surfaces the server's detail message, matching the rest of the app.
+    expect(await screen.findByRole("alert")).toHaveTextContent("boom");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "Explain how a database index speeds up reads.",
+      }),
+    ).toBeInTheDocument();
+  });
 });
+

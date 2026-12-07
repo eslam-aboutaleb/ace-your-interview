@@ -2123,6 +2123,7 @@ import type {
   CheckpointResponse,
   CheckpointUpdateRequest,
   JourneyDetail,
+  JourneyQuestionContentResponse,
   ReaderStateResponse,
 } from "@/types";
 
@@ -2141,6 +2142,18 @@ export async function fetchReaderState(
   const { data } = await api.get<ReaderStateResponse>(`/journeys/${journeyId}/reader-state`, {
     signal,
   });
+  return data;
+}
+
+export async function fetchJourneyQuestion(
+  journeyId: string,
+  slotId: string,
+  signal?: AbortSignal,
+): Promise<JourneyQuestionContentResponse> {
+  const { data } = await api.get<JourneyQuestionContentResponse>(
+    `/journeys/${journeyId}/questions/${slotId}`,
+    { signal },
+  );
   return data;
 }
 

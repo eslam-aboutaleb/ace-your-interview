@@ -2161,6 +2161,29 @@ export interface JourneyQuestionSlot {
   status: JourneySlotStatus;
 }
 
+/**
+ * Persisted generator payload for one accepted journey question slot, as
+ * stored by the generation funnel and served by
+ * GET /journeys/{id}/questions/{slotId} (issue #15 reader content).
+ * Fields beyond the question text are optional because older payloads and
+ * non-V2 generators may omit them.
+ */
+export interface JourneyQuestionContent {
+  question: string;
+  answer?: string;
+  difficulty?: "easy" | "medium" | "hard";
+  learning_objective?: string;
+  source_section?: string;
+  source_quote?: string;
+  reasoning_summary?: string;
+}
+
+export interface JourneyQuestionContentResponse {
+  api_version: string;
+  slot: JourneyQuestionSlot;
+  question: JourneyQuestionContent | null;
+}
+
 export interface ReaderCheckpoint {
   last_batch_id: string;
   last_question_id: string;

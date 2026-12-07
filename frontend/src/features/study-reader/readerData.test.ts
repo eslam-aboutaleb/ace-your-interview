@@ -45,6 +45,28 @@ describe("readerData cache", () => {
     expect(fetchJourney).toHaveBeenCalledTimes(1);
   });
 
+  it("starts a fresh request when the in-flight one was aborted", async () => {
+    // React StrictMode remount: the first mount's abort rejects the shared
+    // request with "canceled"; the remount must not receive that rejection.
+    let rejectFirst!: (reason?: unknown) => void;
+    vi.mocked(fetchJourney).mockImplementationOnce(
+      (() =>
+        new Promise((_resolve, reject) => {
+          rejectFirst = reject;
+        })) as never,
+    );
+    const controller = new AbortController();
+    const first = getReaderData("j1", "alice", controller.signal);
+    first.catch(() => {}); // observed below via fetch counts
+    controller.abort();
+    rejectFirst(new Error("canceled"));
+
+    const data = await getReaderData("j1", "alice");
+    expect(data.journey.id).toBe("j1");
+    expect(fetchJourney).toHaveBeenCalledTimes(2);
+    await expect(first).rejects.toThrow("canceled");
+  });
+
   it("clears the cache when the authenticated user changes", async () => {
     await getReaderData("j1", "alice");
     await getReaderData("j1", "bob");

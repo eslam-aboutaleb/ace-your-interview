@@ -37,6 +37,7 @@ from app.schemas.journeys import (
     JourneySourceListResponse,
     PlanPreviewRequest,
     PlanPreviewResponse,
+    JourneyQuestionContentResponse,
     QuestionProgressResponse,
     ReaderStateResponse,
 )
@@ -671,6 +672,30 @@ async def set_question_completion(
             slot_id=slot_id,
             completed=body.completed,
             mutation_id=body.mutation_id,
+        )
+    except Exception as exc:
+        raise _map_store_error(exc) from exc
+
+
+@router.get(
+    "/{journey_id}/questions/{slot_id}", response_model=JourneyQuestionContentResponse
+)
+async def get_journey_question(
+    journey_id: str, slot_id: str, user: dict = Depends(require_auth)
+):
+    """Fetch one slot's stored question payload for the reader (issue #15).
+
+    Content is fetched per slot on demand so reader-state responses stay
+    small; slots that are not yet accepted return ``question: null``.
+    """
+    _ensure_enabled()
+    store = _ensure_store()
+    try:
+        return await store.run_async(
+            store.get_slot_question,
+            user_id=str(user["user"]),
+            journey_id=journey_id,
+            slot_id=slot_id,
         )
     except Exception as exc:
         raise _map_store_error(exc) from exc
